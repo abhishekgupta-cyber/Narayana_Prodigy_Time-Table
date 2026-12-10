@@ -1,6 +1,4 @@
 import { neon } from '@neondatabase/serverless';
-import { parseEnv } from '@neon/env';
-import neonConfig from '../neon.ts';
 import type {
   BatchFolder,
   ClassSession,
@@ -1406,20 +1404,6 @@ export function getDbRepository(env: Record<string, string | undefined> = proces
   if (url.includes('biv1bb27') || url.includes('placeholder')) {
     url = '';
     unpooledUrl = '';
-  }
-
-  if (env === process.env && url) {
-    try {
-      const parsed = unpooledUrl
-        ? parseEnv(neonConfig, ['DATABASE_URL', 'DATABASE_URL_UNPOOLED'])
-        : parseEnv(neonConfig, ['DATABASE_URL']);
-      url = parsed.postgres.databaseUrl;
-      if ('databaseUrlUnpooled' in parsed.postgres && parsed.postgres.databaseUrlUnpooled) {
-        unpooledUrl = parsed.postgres.databaseUrlUnpooled;
-      }
-    } catch {
-      // Fallback to raw env values if custom test/override env is incomplete
-    }
   }
 
   if (!url) return null;

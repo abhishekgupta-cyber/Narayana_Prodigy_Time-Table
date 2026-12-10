@@ -20,7 +20,7 @@ import {
   verifySessionToken,
 } from '../server/auth.ts';
 import { createApiHandlers, ApiRequest, ApiResponse } from '../server/apiHandlers.ts';
-import { createConsolidatedApiHandler } from '../api/index.ts';
+import { createConsolidatedApiHandler } from '../server/vercelIndex.ts';
 import {
   ClassPatchInput,
   DbRepository,

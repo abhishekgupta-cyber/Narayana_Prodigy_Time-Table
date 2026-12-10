@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Lock, X, Eye, EyeOff, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
@@ -288,6 +288,63 @@ export default function App() {
       // Error surfaced via globalError banner in loadAdminData/loadPublicBootstrap
     }
   }, [currentUser, isAdminAuthenticated, loadAdminData, handleSelectUser, loadPublicBootstrap]);
+
+  // Automatic real-time background sync (every 10s + on window focus/visibility)
+  const silentSyncInFlightRef = useRef(false);
+  const silentSyncNow = useCallback(async () => {
+    if (silentSyncInFlightRef.current) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    silentSyncInFlightRef.current = true;
+    try {
+      if (currentUser.role === 'admin' && isAdminAuthenticated && appStage === 'portal') {
+        const res = await apiClient.getAdminBootstrap();
+        setClasses(deduplicateClassesList(res.classes || []));
+        setFacultyList(deduplicateFacultyList(res.facultyList || []));
+        setBatchFolders(res.batches || []);
+        setAvailableMonths(res.availableMonths || []);
+        if (res.rollingBackups) setRollingBackups(res.rollingBackups);
+        if (res.preRestoreBackups) setPreRestoreBackups(res.preRestoreBackups);
+        setCloudSyncStatus('synced');
+      } else if (currentUser.role === 'faculty' && currentUser.facultyId && appStage === 'portal') {
+        const res = await apiClient.getPublicTimetable(currentUser.facultyId);
+        setClasses(deduplicateClassesList(res.classes || []));
+        setBatchFolders(res.batches || []);
+        setAvailableMonths(res.availableMonths || []);
+        setCloudSyncStatus('synced');
+      } else if (appStage === 'select-faculty') {
+        const res = await apiClient.getPublicBootstrap();
+        setFacultyList(deduplicateFacultyList(res.facultyList || []));
+        setBatchFolders(res.batches || []);
+        setAvailableMonths(res.availableMonths || []);
+        setCloudSyncStatus('synced');
+      }
+    } catch {
+      // Silent background sync: do not disrupt active view on transient network hiccups
+    } finally {
+      silentSyncInFlightRef.current = false;
+    }
+  }, [appStage, currentUser.facultyId, currentUser.role, isAdminAuthenticated]);
+
+  useEffect(() => {
+    if (appStage === 'landing') return;
+    const intervalId = window.setInterval(() => {
+      void silentSyncNow();
+    }, 10000);
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void silentSyncNow();
+      }
+    };
+
+    window.addEventListener('focus', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
+    };
+  }, [appStage, silentSyncNow]);
 
   const availableBatches = useMemo(() => {
     return Array.from(

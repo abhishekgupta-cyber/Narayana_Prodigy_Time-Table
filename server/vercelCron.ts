@@ -1,4 +1,4 @@
-import { createApiHandlers } from '../../server/apiHandlers.ts';
+import { createApiHandlers } from './apiHandlers.ts';
 
 const handlers = createApiHandlers();
 

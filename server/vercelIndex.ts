@@ -1,24 +1,6 @@
-import { createApiHandlers, type ApiRequest, type ApiResponse } from '../server/apiHandlers.ts';
+import { createApiHandlers, type ApiRequest, type ApiResponse } from './apiHandlers.ts';
 
 const handlers = createApiHandlers();
-
-const ROUTE_MAP: Record<string, (req: ApiRequest, res: ApiResponse) => Promise<any>> = {
-  'health': handlers.health,
-  'auth/login': handlers.authLogin,
-  'auth/logout': handlers.authLogout,
-  'auth/session': handlers.authSession,
-  'auth/change-password': handlers.authChangePassword,
-  'public/bootstrap': handlers.publicBootstrap,
-  'public/timetable': handlers.publicTimetable,
-  'admin/bootstrap': handlers.adminBootstrap,
-  'admin/classes': handlers.adminClasses,
-  'admin/batches': handlers.adminBatches,
-  'admin/faculty': handlers.adminFaculty,
-  'admin/settings': handlers.adminSettings,
-  'admin/backups': handlers.adminBackups,
-  'cron/daily-backup': handlers.cronDailyBackup,
-  'ai/daily-brief': handlers.aiDailyBrief,
-};
 
 export function resolveApiRouteKey(req: ApiRequest): string {
   const qRoute = req.query?.__route;
