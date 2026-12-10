@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Narayana Prodigy — Faculty Academic Portal</title>
+    <meta name="description" content="Faculty Academic Portal for Narayana Prodigy — Interactive weekly schedules, batch resource drives, Class ID allocation, and role-based faculty timetable views." />
+    <meta property="og:title" content="Narayana Prodigy — Faculty Academic Portal" />
+    <meta property="og:description" content="Faculty Academic Portal for Narayana Prodigy — Interactive weekly schedules, batch resource drives, Class ID allocation, and role-based faculty timetable views." />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('np_theme_preference') || 'system';
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = pref === 'dark' || (pref === 'system' && sysDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-slate-50 text-slate-900 dark:bg-[#0b0f17] dark:text-slate-100 antialiased selection:bg-[#0072BC] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

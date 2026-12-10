@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-russo: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-chakra: 'Chakra Petch', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-orbitron: 'Orbitron', monospace, -apple-system, sans-serif;
+  --font-grotesk: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-inter: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-manrope: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  --np-bg: #f1f6fc;
+  --np-surface: #ffffff;
+  --np-surface-soft: #e8f2fc;
+  --np-border: #cbd5e1;
+  --np-text: #0f172a;
+  --np-text-muted: #475569;
+  --np-blue: #0072bc;
+  --np-orange: #f37021;
+}
+
+html {
+  color-scheme: light;
+  font-size: 16px;
+}
+
+html.dark {
+  color-scheme: dark;
+  --np-bg: #0b0f17;
+  --np-surface: #111827;
+  --np-surface-soft: #131c2e;
+  --np-border: #1e293b;
+  --np-text: #f8fafc;
+  --np-text-muted: #94a3b8;
+}
+
+body {
+  overflow-x: hidden;
+  font-family: var(--font-inter);
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: var(--np-bg);
+  color: var(--np-text);
+}
+
+.font-russo {
+  font-family: var(--font-russo);
+}
+.font-chakra {
+  font-family: var(--font-chakra);
+}
+.font-orbitron {
+  font-family: var(--font-orbitron);
+}
+.font-grotesk {
+  font-family: var(--font-grotesk);
+}
+.font-inter {
+  font-family: var(--font-inter);
+}
+.font-manrope {
+  font-family: var(--font-manrope);
+}
+
+/* Dark-only hero glow (never applied in Light Mode for >= 4.5:1 crisp legibility) */
+html.dark .np-dark-hero-glow {
+  text-shadow: 0 0 24px rgba(56, 189, 248, 0.35), 0 0 42px rgba(0, 114, 188, 0.25);
+}
+html.dark .np-dark-cta-glow {
+  box-shadow: 0 0 26px rgba(0, 114, 188, 0.5), 0 8px 20px -4px rgba(14, 165, 233, 0.35);
+}
+
+/* Safe-area bottom helper for mobile drawers and sticky CTAs */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Gentle physics/math floating keyframes */
+@keyframes np-formula-float {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.np-formula-item {
+  animation: np-formula-float var(--np-float-dur, 9s) ease-in-out infinite;
+  animation-delay: var(--np-float-delay, 0s);
+  will-change: transform;
+}
+
+.np-motion-paused .np-formula-item {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .np-formula-item,
+  .animate-ping,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: #0b0f17;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #1e293b;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #0072BC;
+}
+
+/* Print Stylesheet for Faculty PDF and physical reports */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  nav, aside, header, .no-print, button {
+    display: none !important;
+  }
+  .printable-content {
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
