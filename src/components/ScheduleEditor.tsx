@@ -58,7 +58,8 @@ interface ScheduleEditorProps {
   onDeclareDateHoliday?: (
     dateISO: string,
     batchTarget: string,
-    holidayTitle: string
+    holidayTitle: string,
+    endDateISO?: string
   ) => number | Promise<number>;
 }
 
@@ -109,6 +110,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
 
   // Holiday Declaration Tool State
   const [holidayDateISO, setHolidayDateISO] = useState<string>(defaultTodayISO);
+  const [holidayEndDateISO, setHolidayEndDateISO] = useState<string>(defaultTodayISO);
   const [holidayBatchTarget, setHolidayBatchTarget] = useState<string>('ALL_BATCHES');
   const [holidayReasonInput, setHolidayReasonInput] = useState<string>('Academic Institute Holiday');
 
@@ -280,10 +282,27 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   const handleDeclareHolidaySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!holidayDateISO || !onDeclareDateHoliday) return;
+    const effectiveEnd =
+      holidayEndDateISO && holidayEndDateISO >= holidayDateISO ? holidayEndDateISO : holidayDateISO;
     const title = holidayReasonInput.trim() || 'Institute Class Holiday';
+    const totalDays =
+      Math.round(
+        (new Date(`${effectiveEnd}T00:00:00.000Z`).getTime() -
+          new Date(`${holidayDateISO}T00:00:00.000Z`).getTime()) /
+          86400000
+      ) + 1;
     try {
-      const affected = await onDeclareDateHoliday(holidayDateISO, holidayBatchTarget, title);
-      showToast(`Holiday "${title}" applied on ${holidayDateISO} (${affected} class(es) updated).`);
+      const affected = await onDeclareDateHoliday(
+        holidayDateISO,
+        holidayBatchTarget,
+        title,
+        effectiveEnd
+      );
+      const rangeLabel =
+        effectiveEnd === holidayDateISO
+          ? holidayDateISO
+          : `${holidayDateISO} to ${effectiveEnd} (${totalDays} days)`;
+      showToast(`Holiday "${title}" applied for ${rangeLabel} (${affected} record(s) marked).`);
     } catch (err) {
       showError(err);
     }
@@ -593,42 +612,81 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           </form>
         </GlassCard>
 
-        {/* Card 2: Declare Class Holiday */}
+        {/* Card 2: Declare Class Holiday (Single or Multi-Day Range) */}
         <GlassCard className="p-5 space-y-3" hover={false}>
-          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
-            <Palmtree size={16} className="text-[#F37021] dark:text-amber-400" />
-            <h3 className="font-grotesk font-bold text-sm text-slate-900 dark:text-white">Declare Class Holiday</h3>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+            <div className="flex items-center gap-2">
+              <Palmtree size={16} className="text-[#F37021] dark:text-amber-400" />
+              <h3 className="font-grotesk font-bold text-sm text-slate-900 dark:text-white">Declare Class Holiday</h3>
+            </div>
+            {holidayDateISO && (
+              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                {(() => {
+                  const endVal =
+                    holidayEndDateISO && holidayEndDateISO >= holidayDateISO
+                      ? holidayEndDateISO
+                      : holidayDateISO;
+                  const days =
+                    Math.round(
+                      (new Date(`${endVal}T00:00:00.000Z`).getTime() -
+                        new Date(`${holidayDateISO}T00:00:00.000Z`).getTime()) /
+                        86400000
+                    ) + 1;
+                  return `${days} ${days === 1 ? 'Day' : 'Days'}`;
+                })()}
+              </span>
+            )}
           </div>
 
           <form onSubmit={handleDeclareHolidaySubmit} className="space-y-2.5 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] mb-1">
-                  Holiday Date
+                  Start Date
                 </label>
                 <input
                   type="date"
                   value={holidayDateISO}
-                  onChange={e => setHolidayDateISO(e.target.value)}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setHolidayDateISO(val);
+                    if (!holidayEndDateISO || holidayEndDateISO < val) {
+                      setHolidayEndDateISO(val);
+                    }
+                  }}
                   className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-xs"
                   required
                 />
               </div>
               <div>
                 <label className="block text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] mb-1">
-                  Target Batch
+                  End Date
                 </label>
-                <select
-                  value={holidayBatchTarget}
-                  onChange={e => setHolidayBatchTarget(e.target.value)}
-                  className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-xs cursor-pointer"
-                >
-                  <option value="ALL_BATCHES">All Batches</option>
-                  {allBatches.map(b => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
+                <input
+                  type="date"
+                  value={holidayEndDateISO}
+                  min={holidayDateISO}
+                  onChange={e => setHolidayEndDateISO(e.target.value)}
+                  className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-xs"
+                  required
+                />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] mb-1">
+                Target Batch
+              </label>
+              <select
+                value={holidayBatchTarget}
+                onChange={e => setHolidayBatchTarget(e.target.value)}
+                className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-xs cursor-pointer"
+              >
+                <option value="ALL_BATCHES">All Batches (Entire Institute)</option>
+                {allBatches.map(b => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </select>
             </div>
 
             <div>

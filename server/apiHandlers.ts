@@ -783,11 +783,34 @@ export function createApiHandlers(deps: HandlerDeps = {}) {
         const action = String(body?.action || 'update');
         try {
           if (action === 'declare-holiday') {
-            const dateISO = String(body?.dateISO || '').trim();
+            const dateISO = String(body?.dateISO || body?.startDateISO || '').trim();
             if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
               return sendJson(res, 400, { success: false, error: 'Valid dateISO (YYYY-MM-DD) is required.' });
             }
-            await repo.declareHoliday(dateISO, String(body?.batchTarget || 'ALL'), String(body?.holidayTitle || 'Academic Holiday'));
+            const rawEnd = String(body?.endDateISO || '').trim();
+            if (rawEnd) {
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(rawEnd)) {
+                return sendJson(res, 400, { success: false, error: 'Valid endDateISO (YYYY-MM-DD) is required.' });
+              }
+              if (rawEnd < dateISO) {
+                return sendJson(res, 400, { success: false, error: 'End date must be on or after start date.' });
+              }
+              const diffDays =
+                Math.round(
+                  (new Date(`${rawEnd}T00:00:00.000Z`).getTime() -
+                    new Date(`${dateISO}T00:00:00.000Z`).getTime()) /
+                    86400000
+                ) + 1;
+              if (diffDays > 90) {
+                return sendJson(res, 400, { success: false, error: 'Holiday range cannot exceed 90 days at once.' });
+              }
+            }
+            await repo.declareHoliday(
+              dateISO,
+              String(body?.batchTarget || 'ALL'),
+              String(body?.holidayTitle || 'Academic Holiday'),
+              rawEnd || undefined
+            );
             const classes = await repo.getAllClasses(true);
             return sendJson(res, 200, { success: true, classes });
           }

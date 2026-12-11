@@ -149,9 +149,11 @@ class MockDbRepository implements DbRepository {
     return before - this.classes.length;
   }
 
-  async declareHoliday(dateISO: string, batchTarget: string, holidayTitle: string): Promise<void> {
+  async declareHoliday(dateISO: string, batchTarget: string, holidayTitle: string, endDateISO?: string): Promise<void> {
+    const endVal = endDateISO && endDateISO >= dateISO ? endDateISO : dateISO;
+    const isAll = !batchTarget || batchTarget.toUpperCase() === 'ALL' || batchTarget.toUpperCase() === 'ALL_BATCHES';
     this.classes.push({
-      id: `hol-${dateISO}-${batchTarget}`,
+      id: `hol-${dateISO}-${endVal}-${batchTarget}`,
       day: getISTDayName(dateISO),
       dateISO,
       dateStr: dateISO,
@@ -161,9 +163,10 @@ class MockDbRepository implements DbRepository {
       subject: 'General',
       facultyId: 'all',
       facultyName: 'All Educators',
-      batchName: batchTarget === 'ALL' ? 'ALL_BATCHES' : batchTarget,
+      batchName: isAll ? 'ALL_BATCHES' : batchTarget,
       roomNo: 'Holiday',
       classType: 'class',
+      isCancelled: true,
       isHoliday: true,
       holidayTitle,
       notesStatus: 'completed',
@@ -1572,6 +1575,78 @@ test('Consolidated Vercel API router & fresh empty DB lifecycle (local PGlite)',
     );
     assert.equal(bakRes.statusCode, 200);
     assert.equal(bakRes.jsonBody().slot.recordCount, 1);
+  } finally {
+    await pg.close();
+  }
+});
+
+test('Multi-day holiday range & ALL_BATCHES marks all batches across every day without duplicates', async () => {
+  const pg = new PGlite();
+  const repo = new NeonDbRepository(createPgliteExecutor(pg));
+  try {
+    await repo.ensureSchema();
+    await repo.upsertFaculty({
+      id: 'fac-hol-1',
+      name: 'Dr. Test',
+      subject: 'Physics',
+      initials: 'DT',
+      color: '#0072BC',
+      borderColor: '#38bdf8',
+      badgeBg: '',
+      classesThisWeek: 0,
+    });
+    await repo.upsertClasses([
+      {
+        id: 'hol-cls-a',
+        day: 'Thursday',
+        dateStr: '10-12-26',
+        dateISO: '2026-12-10',
+        startTime: '05:00 PM',
+        endTime: '05:55 PM',
+        slotName: 'S1',
+        subject: 'Physics',
+        facultyId: 'fac-hol-1',
+        facultyName: 'Dr. Test',
+        batchName: 'BATCH_A',
+        roomNo: 'R-101',
+        classType: 'class',
+        isCancelled: false,
+        isHoliday: false,
+        notesStatus: 'pending',
+      },
+      {
+        id: 'hol-cls-b',
+        day: 'Thursday',
+        dateStr: '10-12-26',
+        dateISO: '2026-12-10',
+        startTime: '06:00 PM',
+        endTime: '06:55 PM',
+        slotName: 'S2',
+        subject: 'Physics',
+        facultyId: 'fac-hol-1',
+        facultyName: 'Dr. Test',
+        batchName: 'BATCH_B',
+        roomNo: 'R-102',
+        classType: 'class',
+        isCancelled: false,
+        isHoliday: false,
+        notesStatus: 'pending',
+      },
+    ]);
+
+    // Declare 3-day holiday (2026-12-10 to 2026-12-12) for ALL_BATCHES
+    await repo.declareHoliday('2026-12-10', 'ALL_BATCHES', 'Winter Break', '2026-12-12');
+    // Calling again is idempotent (no duplicate placeholder cards)
+    await repo.declareHoliday('2026-12-10', 'ALL_BATCHES', 'Winter Break', '2026-12-12');
+
+    const all = await repo.getAllClasses(true);
+    // 2 existing classes on Dec 10 marked holiday + 1 ALL_BATCHES card on Dec 11 + 1 on Dec 12 = 4 total
+    assert.equal(all.length, 4);
+    assert.ok(all.every(c => c.isHoliday && c.isCancelled && c.holidayTitle === 'Winter Break'));
+    assert.deepEqual(
+      all.map(c => c.dateISO).sort(),
+      ['2026-12-10', '2026-12-10', '2026-12-11', '2026-12-12']
+    );
   } finally {
     await pg.close();
   }

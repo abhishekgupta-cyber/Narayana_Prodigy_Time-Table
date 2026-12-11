@@ -1429,64 +1429,102 @@ var NeonDbRepository = class {
     );
     return deleted.length;
   }
-  async declareHoliday(dateISO, batchTarget, holidayTitle) {
+  async declareHoliday(dateISO, batchTarget, holidayTitle, endDateISO) {
     await this.ensureSchema();
-    const target = (batchTarget || "ALL").trim();
-    const title = (holidayTitle || "Academic Holiday").trim();
-    if (target.toUpperCase() === "ALL") {
-      const updated2 = await this.sql.query(
-        `UPDATE classes SET is_holiday = TRUE, holiday_title = $2, updated_at = NOW()
-         WHERE class_date = $1::date RETURNING id`,
-        [dateISO, title]
-      );
-      if (updated2.length === 0) {
-        const dayName = getISTDayName(dateISO);
-        await this.insertClass({
-          id: `cls-hol-${dateISO}-${Date.now()}`,
-          day: dayName,
-          dateISO,
-          dateStr: formatShortDateDDMMYY(dateISO),
-          startTime: "09:00 AM",
-          endTime: "06:00 PM",
-          slotName: title.toUpperCase(),
-          subject: "General",
-          facultyId: "all",
-          facultyName: "All Educators",
-          batchName: "ALL_BATCHES",
-          roomNo: "Institute Wide",
-          classType: "class",
-          isHoliday: true,
-          holidayTitle: title,
-          notesStatus: "completed"
-        });
+    const startISO = dateISO.trim();
+    const rawEnd = (endDateISO || "").trim();
+    const effectiveEnd = /^\d{4}-\d{2}-\d{2}$/.test(rawEnd) && rawEnd >= startISO ? rawEnd : startISO;
+    const startDt = /* @__PURE__ */ new Date(`${startISO}T00:00:00.000Z`);
+    const endDt = /* @__PURE__ */ new Date(`${effectiveEnd}T00:00:00.000Z`);
+    const dates = [];
+    if (!Number.isNaN(startDt.getTime()) && !Number.isNaN(endDt.getTime())) {
+      const cur = new Date(startDt.getTime());
+      while (cur <= endDt && dates.length < 90) {
+        dates.push(cur.toISOString().slice(0, 10));
+        cur.setUTCDate(cur.getUTCDate() + 1);
       }
-      return;
     }
-    const updated = await this.sql.query(
-      `UPDATE classes SET is_holiday = TRUE, holiday_title = $3, updated_at = NOW()
-       WHERE class_date = $1::date AND UPPER(TRIM(batch_name)) = UPPER(TRIM($2)) RETURNING id`,
-      [dateISO, target, title]
-    );
-    if (updated.length === 0) {
-      const dayName = getISTDayName(dateISO);
-      await this.insertClass({
-        id: `cls-hol-${dateISO}-${Date.now()}`,
-        day: dayName,
-        dateISO,
-        dateStr: formatShortDateDDMMYY(dateISO),
+    if (dates.length === 0) dates.push(startISO);
+    const lastISO = dates[dates.length - 1];
+    const target = (batchTarget || "ALL").trim();
+    const isAllBatches = !target || target.toUpperCase() === "ALL" || target.toUpperCase() === "ALL_BATCHES";
+    const title = (holidayTitle || "Academic Holiday").trim();
+    const reason = `HOLIDAY: ${title}`;
+    if (isAllBatches) {
+      const updated2 = await this.sql.query(
+        `UPDATE classes
+         SET is_holiday = TRUE,
+             is_cancelled = TRUE,
+             holiday_title = $3,
+             cancellation_reason = $4,
+             updated_at = NOW()
+         WHERE class_date >= $1::date AND class_date <= $2::date
+         RETURNING TO_CHAR(class_date, 'YYYY-MM-DD') AS date_iso`,
+        [dates[0], lastISO, title, reason]
+      );
+      const coveredDates2 = new Set(updated2.map((r) => String(r.date_iso)));
+      const placeholders2 = dates.filter((d) => !coveredDates2.has(d)).map((d) => ({
+        id: `cls-hol-${d}-all`,
+        day: getISTDayName(d),
+        dateISO: d,
+        dateStr: formatShortDateDDMMYY(d),
         startTime: "09:00 AM",
         endTime: "06:00 PM",
         slotName: title.toUpperCase(),
         subject: "General",
         facultyId: "all",
         facultyName: "All Educators",
-        batchName: target,
-        roomNo: "Holiday",
+        batchName: "ALL_BATCHES",
+        roomNo: "Institute Wide",
         classType: "class",
+        isCancelled: true,
+        cancellationReason: reason,
         isHoliday: true,
         holidayTitle: title,
         notesStatus: "completed"
-      });
+      }));
+      if (placeholders2.length > 0) {
+        await this.upsertClasses(placeholders2);
+      }
+      return;
+    }
+    const updated = await this.sql.query(
+      `UPDATE classes
+       SET is_holiday = TRUE,
+           is_cancelled = TRUE,
+           holiday_title = $4,
+           cancellation_reason = $5,
+           updated_at = NOW()
+       WHERE class_date >= $1::date
+         AND class_date <= $2::date
+         AND UPPER(TRIM(batch_name)) = UPPER(TRIM($3))
+       RETURNING TO_CHAR(class_date, 'YYYY-MM-DD') AS date_iso`,
+      [dates[0], lastISO, target, title, reason]
+    );
+    const coveredDates = new Set(updated.map((r) => String(r.date_iso)));
+    const batchSlug = target.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "batch";
+    const placeholders = dates.filter((d) => !coveredDates.has(d)).map((d) => ({
+      id: `cls-hol-${d}-${batchSlug}`,
+      day: getISTDayName(d),
+      dateISO: d,
+      dateStr: formatShortDateDDMMYY(d),
+      startTime: "09:00 AM",
+      endTime: "06:00 PM",
+      slotName: title.toUpperCase(),
+      subject: "General",
+      facultyId: "all",
+      facultyName: "All Educators",
+      batchName: target,
+      roomNo: "Holiday",
+      classType: "class",
+      isCancelled: true,
+      cancellationReason: reason,
+      isHoliday: true,
+      holidayTitle: title,
+      notesStatus: "completed"
+    }));
+    if (placeholders.length > 0) {
+      await this.upsertClasses(placeholders);
     }
   }
   async upsertFaculty(fac) {
@@ -2660,11 +2698,31 @@ function createApiHandlers(deps = {}) {
         const action = String(body?.action || "update");
         try {
           if (action === "declare-holiday") {
-            const dateISO = String(body?.dateISO || "").trim();
+            const dateISO = String(body?.dateISO || body?.startDateISO || "").trim();
             if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
               return sendJson(res, 400, { success: false, error: "Valid dateISO (YYYY-MM-DD) is required." });
             }
-            await repo.declareHoliday(dateISO, String(body?.batchTarget || "ALL"), String(body?.holidayTitle || "Academic Holiday"));
+            const rawEnd = String(body?.endDateISO || "").trim();
+            if (rawEnd) {
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(rawEnd)) {
+                return sendJson(res, 400, { success: false, error: "Valid endDateISO (YYYY-MM-DD) is required." });
+              }
+              if (rawEnd < dateISO) {
+                return sendJson(res, 400, { success: false, error: "End date must be on or after start date." });
+              }
+              const diffDays = Math.round(
+                ((/* @__PURE__ */ new Date(`${rawEnd}T00:00:00.000Z`)).getTime() - (/* @__PURE__ */ new Date(`${dateISO}T00:00:00.000Z`)).getTime()) / 864e5
+              ) + 1;
+              if (diffDays > 90) {
+                return sendJson(res, 400, { success: false, error: "Holiday range cannot exceed 90 days at once." });
+              }
+            }
+            await repo.declareHoliday(
+              dateISO,
+              String(body?.batchTarget || "ALL"),
+              String(body?.holidayTitle || "Academic Holiday"),
+              rawEnd || void 0
+            );
             const classes = await repo.getAllClasses(true);
             return sendJson(res, 200, { success: true, classes });
           }

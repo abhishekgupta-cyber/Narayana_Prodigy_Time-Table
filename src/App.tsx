@@ -492,14 +492,18 @@ export default function App() {
   const handleDeclareDateHoliday = async (
     dateISO: string,
     batchTarget: string,
-    holidayTitle: string
+    holidayTitle: string,
+    endDateISO?: string
   ): Promise<number> => {
     requireAdmin();
-    const res = await apiClient.declareHoliday(dateISO, batchTarget, holidayTitle);
-    const prevCancelled = classes.filter(c => c.isHoliday && c.dateISO === dateISO).length;
-    setClasses(deduplicateClassesList(res.classes || []));
-    const nextCancelled = (res.classes || []).filter(c => c.isHoliday && c.dateISO === dateISO).length;
-    return Math.max(0, nextCancelled - prevCancelled);
+    const effectiveEnd = endDateISO && endDateISO >= dateISO ? endDateISO : dateISO;
+    const res = await apiClient.declareHoliday(dateISO, batchTarget, holidayTitle, effectiveEnd);
+    const updatedClasses = deduplicateClassesList(res.classes || []);
+    setClasses(updatedClasses);
+    const affected = updatedClasses.filter(
+      c => c.isHoliday && c.dateISO && c.dateISO >= dateISO && c.dateISO <= effectiveEnd
+    ).length;
+    return affected;
   };
 
   const handleAddFaculty = async (newFac: Faculty) => {

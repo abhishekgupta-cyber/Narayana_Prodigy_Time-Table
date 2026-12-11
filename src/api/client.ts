@@ -183,11 +183,18 @@ export const apiClient = {
   declareHoliday(
     dateISO: string,
     batchTarget: string,
-    holidayTitle: string
+    holidayTitle: string,
+    endDateISO?: string
   ): Promise<{ success: true; classes: ClassSession[] }> {
     return requestJson('/api/admin/classes', {
       method: 'PATCH',
-      body: JSON.stringify({ action: 'declare-holiday', dateISO, batchTarget, holidayTitle }),
+      body: JSON.stringify({
+        action: 'declare-holiday',
+        dateISO,
+        endDateISO: endDateISO || dateISO,
+        batchTarget,
+        holidayTitle,
+      }),
     });
   },
 
